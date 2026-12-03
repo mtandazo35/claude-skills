@@ -243,10 +243,12 @@ def revisar_agy(pol: dict, con_cuota: bool) -> None:
     if code != 0 or "sign" in salida.lower():
         anotar("FALLA", "Antigravity sesión", "sin sesión: el user debe abrir una terminal y ejecutar «agy» una vez")
         return
-    flash = [l.split()[0] for l in salida.splitlines()
-             if l.strip().lower().startswith("gemini-3.8-flash") and not l.split()[0].lower().endswith("high")]
-    anotar("OK" if flash else "AVISO", "Antigravity sesión",
-           f"Flash permitidos: {', '.join(flash)}" if flash else "agy models no lista Flash low/medium: revisar nombres")
+    por_defecto = pol.get("agy", {}).get("por_defecto", [])
+    disponibles = {l.split()[0].lower() for l in salida.splitlines() if l.strip()}
+    permitidos = [m for m in por_defecto if m.lower() in disponibles]
+    anotar("OK" if permitidos else "AVISO", "Antigravity sesión",
+           f"modelos permitidos: {', '.join(permitidos)}" if permitidos
+           else "agy models no lista ningún modelo de por_defecto: revisar model-policy.json")
     resto = cuota_agy(agy, float(pol.get("agy", {}).get("cuota_restante_min_pct", 10))) if con_cuota else None
     if log_agotado():
         if resto is not None and resto >= float(pol.get("agy", {}).get("cuota_restante_min_pct", 10)):

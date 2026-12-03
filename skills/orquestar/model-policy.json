@@ -12,8 +12,8 @@
     "cuota_5h_max_pct": 70
   },
   "agy": {
-    "por_defecto": ["gemini-3.8-flash-low", "gemini-3.8-flash-medium"],
-    "bloquear_si_contiene": ["argon", "hydrogen"],
+    "por_defecto": ["gemini-4-hydrogen-low", "gemini-4-hydrogen-medium"],
+    "bloquear_si_contiene": ["argon", "neon", "carbon", "orchestrator"],
     "bloquear_si_empieza": ["claude-"],
     "bloquear_si_termina": ["high"],
     "cuota_restante_min_pct": 10

@@ -65,8 +65,8 @@ Presentar el plan completo y **esperar aprobación**. No lanzar ningún construc
 |---|---|
 | Cambio de 1-2 líneas, renombre, ajuste trivial | **claude** (delegar cuesta más que hacerlo) |
 | Implementación acotada, lógica, bugs, tests, refactor en pocos archivos | **codex** |
-| Diseño UX/UI, especificaciones de pantallas y componentes, revisión visual | **agy** con `gemini-3.8-flash-medium` (nunca Pro sin permiso) |
-| Tarea mecánica y rápida | **codex** con `gpt-6-luna` + `low`, o **agy** con `gemini-3.8-flash-low` |
+| Diseño UX/UI, especificaciones de pantallas y componentes, revisión visual | **agy** con `gemini-4-hydrogen-medium` (nunca Pro sin permiso) |
+| Tarea mecánica y rápida | **codex** con `gpt-6-luna` + `low`, o **agy** con `gemini-4-hydrogen-low` |
 
 - Si el user fija `--builder` o `--model`, se respeta tal cual.
 - Los nombres de modelo de agy **se leen de `agy models` en cada sesión**; no inventarlos ni fijarlos.
@@ -111,10 +111,10 @@ Al reanudar (`--resume-last`) se vuelven a pasar `--model` y `--effort` (no se h
 
 - **Codex** (Luna primero, Terra si hace falta; `medium` como máximo): API, servidor, lógica, pruebas, bugs. Es el constructor
   principal.
-- **Gemini Flash** (`gemini-3.8-flash-low` / `-medium`): pantallas, UX/UI, accesibilidad, responsive y especificaciones de
-  componentes. Para pantallas nuevas o importantes, Flash hace antes una especificación UX corta; Codex Luna puede implementarla.
+- **Gemini Hydrogen** (`gemini-4-hydrogen-low` / `-medium`): pantallas, UX/UI, accesibilidad, responsive y especificaciones de
+  componentes. Para pantallas nuevas o importantes, Hydrogen hace antes una especificación UX corta; Codex Luna puede implementarla.
 - **Claude**: plan, encargos, revisión (diff, pruebas, navegador a 390 px y escritorio), commits y lo trivial.
-- Si Antigravity vuelve a mostrar `RESOURCE_EXHAUSTED`: las pantallas pasan a Claude y nunca se suple con Argon/Pro.
+- Si Antigravity vuelve a mostrar `RESOURCE_EXHAUSTED`: las pantallas pasan a Claude y nunca se suple con Neon, Carbon ni Argon.
 
 ## 2 bis-b. Modelo de los subagentes de Claude
 
@@ -136,19 +136,17 @@ Codex gasta su turno leyendo y corta a los ~60 s con el trabajo a medias. El bri
 
 ## 2 quater. Modelo, esfuerzo y permisos de Antigravity (`agy`) (OBLIGATORIO)
 
-Modelos (ejemplo de `agy models`): `gemini-4-argon-{low,medium,high}`, `gemini-4-hydrogen-{low,medium,high,xhigh}` (nuevo,
-clase sin calibrar), `gemini-3.8-flash-{low,medium,high}`, `claude-opus-5-5-*`,
-`claude-sonnet-5-5-*`, `gpt-oss-120b-medium`. El sufijo del nombre ES el nivel de razonamiento; `--effort` se pasa igual.
+Modelos (ejemplo de `agy models`, 2026-12-03): `gemini-4-hydrogen-{low,medium,high,xhigh}` (el ligero),
+`gemini-4-neon-*` y `gemini-4-carbon-*` (potentes), `gemini-pro-orchestrator*`, `claude-opus-5-5-*`, `claude-sonnet-5-5-*`. El sufijo del nombre ES el nivel de razonamiento; `--effort` se pasa igual.
 
 **Misma regla: ajustar al uso, no el más potente.** Usar siempre `high` puede agotar la cuota semanal en un día. Antes de cada lanzamiento hay que buscar `RESOURCE_EXHAUSTED` en `~/.gemini/antigravity-cli/log/` (el
 último `cli-*.log`). Si sale, no lanzar agy: pasar la tarea a Codex o hacerla Claude, y decírselo al user.
 
 | Tarea | `--model` | `--effort` |
 |---|---|---|
-| Tarea mecánica o pieza chica con patrón exacto y datos pegados | `gemini-3.8-flash-low` | `low` |
-| Diseño UX/UI, pantalla o componente normal con el contrato pegado | `gemini-3.8-flash-medium` | `medium` |
-| `gemini-4-argon-*` (clase Pro) | **solo con autorización expresa del user** | — |
-| `gemini-4-hydrogen-*` (clase desconocida) | **solo con autorización expresa del user** | — |
+| Tarea mecánica o pieza chica con patrón exacto y datos pegados | `gemini-4-hydrogen-low` | `low` |
+| Diseño UX/UI, pantalla o componente normal con el contrato pegado | `gemini-4-hydrogen-medium` | `medium` |
+| `gemini-4-neon-*`, `gemini-4-carbon-*`, `gemini-4-argon-*` y `gemini-pro-orchestrator*` (potentes) | **solo con autorización expresa del user** | — |
 | Esfuerzo `high` o `xhigh` en cualquier modelo | prohibido | — |
 | No usar para construir | `claude-*` (mismo origen que el orquestador: no aporta otra mirada) | — |
 
@@ -156,7 +154,7 @@ Gemini es el especialista de diseño (UX/UI, accesibilidad, responsivo, especifi
 producción lo implementa preferentemente Codex. Si la cuota de Antigravity aprieta: análisis y especificaciones a Claude,
 implementación a Codex.
 
-Flash comete más errores: compensarlo con un brief más cerrado (datos pegados y pruebas numeradas), no con un modelo más
+Hydrogen es el modelo ligero: compensarlo con un brief más cerrado (datos pegados y pruebas numeradas), no con un modelo más
 caro. Un encargo grande se parte en bloques chicos: cada vuelta larga de 20-30 min con `high` es la que agota la cuota.
 
 **Que se compruebe solo:** `agy` sin TTY deniega todo comando que no esté en `permissions.allow`, y un comando denegado ANULA
