@@ -16,7 +16,7 @@ Petición del user: $ARGUMENTS
 **Primero, un solo comando** desde la raíz del repo (solo lectura, no gasta créditos):
 
 ```
-python ~/.claude/skills/orquestar/preflight.py [--codex] [--agy] [--sin-cuota]
+python <carpeta-de-esta-skill>/preflight.py [--codex] [--agy] [--sin-cuota]
 ```
 
 Comprueba los puntos 1, 2, 4 y 5 de abajo, la cuota de Codex (ventana de 5 h contra el umbral de `model-policy.json`), la
@@ -72,7 +72,7 @@ Presentar el plan completo y **esperar aprobación**. No lanzar ningún construc
 - Los nombres de modelo de agy **se leen de `agy models` en cada sesión**; no inventarlos ni fijarlos.
 - `--effort` NUNCA por encima de `medium`.
   Nunca usar `--dangerously-skip-permissions`, `--dangerously-bypass-approvals-and-sandbox` ni `--yolo`.
-- **Fuente única de la política: `~/.claude/skills/orquestar/model-policy.json`** (modelos, esfuerzos, escalera, umbrales de
+- **Fuente única de la política: `model-policy.json`, en la carpeta de esta skill** (modelos, esfuerzos, escalera, umbrales de
   cuota, flags prohibidos). La lee `preflight.py`. Si cambia la política, se cambia
   ese archivo y después estas tablas.
 

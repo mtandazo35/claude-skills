@@ -2,7 +2,7 @@
 """Precondiciones de /orquestar en un solo comando (sección 0 del skill). Solo lectura: no cambia nada.
 
 Uso (desde la raíz del repo donde se va a orquestar):
-    python ~/.claude/skills/orquestar/preflight.py [--codex] [--agy] [--sin-cuota]
+    python <carpeta-de-esta-skill>/preflight.py [--codex] [--agy] [--sin-cuota]
 Sin --codex ni --agy comprueba los dos.
 
 Salida: una línea por comprobación (OK / AVISO / FALLA) y al final «PREFLIGHT: LISTO» o «PREFLIGHT: BLOQUEADO».

@@ -5,7 +5,7 @@ trabajo. Aquí están las que uso yo, en español, y el programa que necesita un
 
 | Skill | Para qué sirve | Necesita |
 |---|---|---|
-| [`orquestar`](skills/orquestar/) | Claude planifica y revisa; Codex o Antigravity escriben el código | Python 3.10+, Git, Codex y/o Antigravity (`agy`) |
+| [`orquestar`](skills/orquestar/) | Claude planifica y revisa; Codex o Antigravity escriben el código | Python 3.10+, Git y al menos uno: Codex con su [plugin para Claude Code](https://github.com/openai/codex-plugin-cc), o Antigravity (`agy`) |
 | [`claude-constructor`](skills/claude-constructor/) | Lo mismo, pero solo con modelos de Claude | Git |
 | [`playwright-cli`](skills/playwright-cli/) | Ver una página web: capturas, errores y pruebas con login | Node.js 18+ y el programa [`pw-ia`](playwright-cli/) |
 
