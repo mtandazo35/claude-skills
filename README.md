@@ -94,3 +94,7 @@ Abre una sesión nueva de Claude Code y escribe `/` para ver las skills.
 
 Son instrucciones pensadas para mi forma de trabajar: textos en español, nada se construye sobre
 `main` y todo plan se aprueba antes de empezar. Léelas y ajústalas a la tuya.
+
+## Licencia
+
+[MIT](LICENSE)

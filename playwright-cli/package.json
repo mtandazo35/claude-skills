@@ -2,6 +2,7 @@
   "name": "pw-ia",
   "version": "1.0.0",
   "description": "CLI de Playwright para que las IAs revisen paginas: capturas (escritorio/movil 390px), consola/errores y flujos con login",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "bin": {
