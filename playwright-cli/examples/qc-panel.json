@@ -1,0 +1,21 @@
+{
+  "out": "qc/panel",
+  "steps": [
+    { "goto": "http://127.0.0.1:8088/" },
+    { "fill": "input[autocomplete=organization]", "value": "${PW_TENANT}" },
+    { "fill": "input[autocomplete=username]", "value": "${PW_USER}" },
+    { "fill": "input[autocomplete=current-password]", "value": "${PW_PASS}" },
+    { "shot": "00-login" },
+    { "click": "button[type=submit]" },
+    { "wait": 4000 },
+    { "shot": "01-dashboard", "full": true },
+    { "console": "dashboard" },
+    { "goto": "http://127.0.0.1:8088/clientes" },
+    { "wait": 3500 },
+    { "shot": "02-clientes", "full": true },
+    { "console": "clientes" },
+    { "goto": "http://127.0.0.1:8088/documentacion" },
+    { "wait": 2500 },
+    { "shot": "03-documentacion", "full": true }
+  ]
+}

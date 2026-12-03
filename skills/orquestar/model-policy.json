@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "nota": "Fuente única de la política de modelos. La lee preflight.py.",
+  "esfuerzos_ok": ["minimal", "low", "medium"],
+  "codex": {
+    "modelos_ok": ["gpt-6-luna", "gpt-6.1-terra"],
+    "escalera": [
+      ["gpt-6-luna", "low"],
+      ["gpt-6-luna", "medium"],
+      ["gpt-6.1-terra", "medium"]
+    ],
+    "cuota_5h_max_pct": 70
+  },
+  "agy": {
+    "por_defecto": ["gemini-3.8-flash-low", "gemini-3.8-flash-medium"],
+    "bloquear_si_contiene": ["argon", "hydrogen"],
+    "bloquear_si_empieza": ["claude-"],
+    "bloquear_si_termina": ["high"],
+    "cuota_restante_min_pct": 10
+  },
+  "subagentes": {
+    "bloquear": ["opus", "fable"]
+  },
+  "flags_prohibidos": [
+    "--dangerously-skip-permissions",
+    "--dangerously-bypass-approvals-and-sandbox",
+    "--yolo"
+  ],
+  "intentos_max_por_tarea": 3
+}

@@ -1,0 +1,16 @@
+{
+  "name": "pw-ia",
+  "version": "1.0.0",
+  "description": "CLI de Playwright para que las IAs revisen paginas: capturas (escritorio/movil 390px), consola/errores y flujos con login",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "pw-ia": "bin/pw-ia.mjs"
+  },
+  "scripts": {
+    "postinstall": "playwright install chromium"
+  },
+  "dependencies": {
+    "playwright": "^1.50.0"
+  }
+}

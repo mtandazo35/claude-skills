@@ -1,0 +1,14 @@
+{
+  "viewport": "desktop",
+  "out": "out/login",
+  "steps": [
+    { "goto": "http://127.0.0.1:8088/" },
+    { "fill": "input[name=tenant]", "value": "${PW_TENANT}" },
+    { "fill": "input[name=username]", "value": "${PW_USER}" },
+    { "fill": "input[type=password]", "value": "${PW_PASS}" },
+    { "click": "button[type=submit]" },
+    { "wait": "nav" },
+    { "shot": "dashboard", "full": true },
+    { "console": "dashboard" }
+  ]
+}
