@@ -173,6 +173,11 @@ la terminal de agy arranca en el `--add-dir` (el scratchpad), no en el repo, y l
 solo por su propia ruta. El brief le da ESA línea literal. Nunca `--dangerously-skip-permissions`.
 Riesgo a vigilar: que `trustedWorkspaces` en `~/.gemini/antigravity-cli/settings.json` no abarque todo el perfil del usuario.
 
+**Script de comprobación:** si el repo no tiene `scripts/verificar-constructor.sh`, copiarlo de
+`plantillas/verificar-constructor.sh` (junto a este SKILL.md) y commitearlo antes de lanzar. Corre las pruebas de un módulo en
+Python, Go o Node. El script y `package.json` NUNCA van en la lista de archivos que el constructor puede tocar: si los cambia,
+podría ejecutar cualquier cosa con el permiso dado; en ese caso se rechaza la entrega. Código de salida 2 = NO CORRIDA.
+
 **Cuota sin gastar:** `agy -p /usage --output-format json` da la cuota oficial con 0 turnos y 0 tokens (lo usa `preflight.py`).
 Trampa: desde Git Bash `"/usage"` se convierte en ruta de Windows y agy lo manda AL MODELO (gasta cuota): usar
 `MSYS_NO_PATHCONV=1` o el preflight, que lo ejecuta sin shell.

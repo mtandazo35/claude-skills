@@ -26,6 +26,20 @@ Ese archivo no bloquea nada por sí solo: Claude lo sigue como instrucción.
 
 Se usa así: `/orquestar agrega exportación a CSV en el módulo de reportes`
 
+**Script de comprobación.** Antigravity no puede usar la terminal, salvo los comandos que le permitas.
+Para que corra sus propias pruebas, copia
+[`verificar-constructor.sh`](skills/orquestar/plantillas/verificar-constructor.sh) a la carpeta `scripts/`
+de tu proyecto. Corre las pruebas de un módulo en Python, Go o Node:
+
+```bash
+bash scripts/verificar-constructor.sh calc
+```
+
+- Termina con `0` si las pruebas pasan, con `2` si no corrió ninguna y con otro número si fallan.
+- En Windows necesita Git Bash.
+- **No es una jaula de seguridad:** ejecuta en tu equipo las pruebas que escribió la IA. Úsalo en un
+  equipo de desarrollo y no dejes que la IA modifique el script ni `package.json`.
+
 ### claude-constructor
 
 Reparte el trabajo entre tres modelos de Claude:
