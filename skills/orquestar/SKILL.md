@@ -256,6 +256,11 @@ Escribir el brief en un archivo del scratchpad (no en el repo) y lanzar desde la
 
 - **Nunca** `--dangerously-skip-permissions`: sin TTY, agy deniega los comandos de shell no
   permitidos y eso es lo que queremos; las ediciones de archivos sí las hace.
+- **Terminal prohibida salvo lo autorizado.** Todo brief para Antigravity lleva esta línea literal (un comando denegado anula
+  la respuesta entera): «No uses la terminal ni la herramienta Bash, ni siquiera para leer o buscar (`cat`, `ls`, `grep`,
+  `git`, `python`). Lee y edita solo con tus herramientas de archivos. Única excepción: <línea exacta permitida en
+  `--settings`, o "ninguna">. Lo que no puedas ejecutar, márcalo NO CORRIDA; lo prueba Claude.» Sin excepción autorizada,
+  el brief tampoco pide correr comprobaciones, aunque `AGENTS.md` las mencione: esta línea prevalece.
 - Salida vacía con exit 0 = casi siempre agy se quedó sin permiso para algo (`PERMISO`), pero confirmarlo: mirar
   `git status` (puede haber dejado trabajo hecho) y el log antes de replantear la tarea.
 - Correcciones de la misma tarea: añadir `-c` (continúa la última conversación).
