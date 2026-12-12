@@ -21,7 +21,8 @@ python <carpeta-de-esta-skill>/preflight.py [--codex] [--agy] [--sin-cuota]
 
 Comprueba los puntos 1, 2, 4 y 5 de abajo, la cuota de Codex (ventana de 5 h contra el umbral de `model-policy.json`), la
 cuota de Gemini (`agy /usage`, 0 turnos), `RESOURCE_EXHAUSTED` en el último log de agy, si hay una orquestación a medias
-(§ 2 sexies) y los trabajos de Codex que ya corren en este u otros árboles (§2 bis-c). `PREFLIGHT: BLOQUEADO` = alguna FALLA: parar y decirla. Los AVISO se le cuentan al user en una línea.
+(§ 2 sexies), los trabajos de Codex que ya corren en este u otros árboles (§2 bis-c), si `docs/estado.md` falta o
+quedó viejo y si existen las reglas globales de los constructores (§0.4). `PREFLIGHT: BLOQUEADO` = alguna FALLA: parar y decirla. Los AVISO se le cuentan al user en una línea.
 Lo que el script ya comprobó no se vuelve a comprobar a mano.
 
 1. El cwd es un repo de código, no uno de solo documentación.
@@ -30,6 +31,8 @@ Lo que el script ya comprobó no se vuelve a comprobar a mano.
 4. **El repo tiene `AGENTS.md` con el protocolo de trabajo de los constructores.** Codex lo lee solo al iniciar cada sesión
    (por eso cada bloque nuevo va con `--fresh` si el protocolo cambió); a Antigravity se le dice en el brief «lee AGENTS.md».
    Si falta, crearlo ANTES de lanzar nada con, como mínimo:
+   - **primera regla:** «Antes de empezar, lee la sección *Estado actual* de `docs/estado.md` y, si existe, `docs/mapa.md`»
+     (el preflight avisa si falta; ver §2 ter, «Estado del proyecto»);
    - escribir archivos SOLO con la herramienta de parches, nunca con comandos de PowerShell (BOM, CRLF y tildes → `?`);
    - UTF-8 sin BOM y LF, y la comprobación con `bash -c "… | xargs file"` + búsqueda de tildes perdidas antes de entregar;
    - estilo (una sentencia por línea, formato del lenguaje, comentarios, mensajes concretos, imitar el archivo modelo);
@@ -39,6 +42,10 @@ Lo que el script ya comprobó no se vuelve a comprobar a mano.
      (`ESTADO: COMPLETED | INCOMPLETE | FAILED | BLOCKED | QUOTA_EXCEEDED | TIMEOUT`, ver §5);
    - el constructor nunca escribe «VERIFIED»: eso solo lo declara Claude tras su revisión (§6).
    Cada fallo nuevo de un constructor se añade a `AGENTS.md` (no solo al brief): así no se repite en la siguiente sesión.
+   **Reglas globales:** además del `AGENTS.md` del repo, Codex lee `~/.codex/AGENTS.md` y Antigravity `~/.gemini/AGENTS.md`
+   en cada sesión. Pon ahí tus reglas generales para constructores (estilo, codificación, datos de ejemplo, pruebas,
+   interfaz), sin servidores, IPs ni clientes: se envían a OpenAI y a Google. Una regla general nueva para los
+   constructores se agrega ahí, no en cada repo. Lo que esos archivos ya dicen, el brief no lo repite.
 5. Constructores disponibles (comprobar solo los que se vayan a usar):
    - **Codex**: `codex login status` → debe decir `Logged in`. Si no: pedir `/codex:setup`.
    - **Antigravity**: localizar el binario (ver §4) y correr `agy models`. Si pide sign-in: decir
@@ -70,7 +77,7 @@ Presentar el plan completo y **esperar aprobación**. No lanzar ningún construc
 |---|---|
 | Cambio de 1-2 líneas, renombre, ajuste trivial | **claude** (delegar cuesta más que hacerlo) |
 | Implementación acotada, lógica, bugs, tests, refactor en pocos archivos | **codex** |
-| Diseño UX/UI, especificaciones de pantallas y componentes, revisión visual | **agy** con `gemini-4-hydrogen-medium` (nunca Pro sin permiso) |
+| Diseño UX/UI, especificaciones de pantallas y componentes, revisión visual | **agy** con `gemini-4-hydrogen-medium`; en prueba, también Neon/Carbon/Orchestrator `medium` (§2 quater) |
 | Tarea mecánica y rápida | **codex** con `gpt-6-luna` + `low`, o **agy** con `gemini-4-hydrogen-low` |
 
 - Si el user fija `--builder` o `--model`, se respeta tal cual.
@@ -119,7 +126,9 @@ Al reanudar (`--resume-last`) se vuelven a pasar `--model` y `--effort` (no se h
 - **Gemini Hydrogen** (`gemini-4-hydrogen-low` / `-medium`): pantallas, UX/UI, accesibilidad, responsive y especificaciones de
   componentes. Para pantallas nuevas o importantes, Hydrogen hace antes una especificación UX corta; Codex Luna puede implementarla.
 - **Claude**: plan, encargos, revisión (diff, pruebas, navegador a 390 px y escritorio), commits y lo trivial.
-- Si Antigravity vuelve a mostrar `RESOURCE_EXHAUSTED`: las pantallas pasan a Claude y nunca se suple con Neon, Carbon ni Argon.
+- Si Antigravity vuelve a mostrar `RESOURCE_EXHAUSTED`: las pantallas pasan a Claude y nunca se suple con Argon.
+- **Prueba opcional:** Neon, Carbon y Orchestrator en `medium` entran en el
+  reparto de pantallas junto a Hydrogen. Reglas de la prueba en §2 quater.
 
 ## 2 bis-b. Modelo de los subagentes de Claude
 
@@ -178,6 +187,20 @@ Los puntos 2 a 5 son lo que más cuesta armar, y casi siempre son los mismos par
   general. Un comando del kit que ya no devuelve nada se corrige en el acto.
 - El kit es de Claude: no se manda al constructor tal cual; el brief lleva los datos ya extraídos.
 
+### Estado del proyecto (`docs/estado.md`): lo que los constructores saben del proyecto
+
+Los constructores no tienen la memoria de Claude. Lo que necesitan saber del proyecto para programar bien va en el repo,
+en `docs/estado.md`, y su `AGENTS.md` les manda leerlo (§0.4):
+
+- Arriba, `## Estado actual`, **~60 líneas como máximo**: qué módulos están hechos y cuáles en curso, decisiones vigentes
+  del user, interruptores y lo que NO se toca, pendientes en el orden acordado. Debajo, el historial (fechado): el
+  constructor lee solo la sección de arriba.
+- **Nada privado:** ni IPs, ni servidores, ni clientes, ni credenciales, ni dónde está desplegado; todo eso se queda en
+  la nota `project_<repo>.md` de la memoria (y lo que se lee de `docs/estado.md` se envía a OpenAI y a Google).
+- Lo reescribe Claude en el cierre de cada orquestación (§7), en el mismo commit. Un estado viejo engaña peor que no
+  tener ninguno: el preflight avisa si hay commits en `main` posteriores a su última actualización o si falta.
+- Si el repo no lo tiene, se crea en el cierre de la orquestación en curso, con lo que esa sesión sabe del proyecto.
+
 ## 2 quater. Modelo, esfuerzo y permisos de Antigravity (`agy`) (OBLIGATORIO)
 
 Modelos (ejemplo de `agy models`, 2026-12-03): `gemini-4-hydrogen-{low,medium,high,xhigh}` (el ligero),
@@ -190,13 +213,27 @@ Modelos (ejemplo de `agy models`, 2026-12-03): `gemini-4-hydrogen-{low,medium,hi
 |---|---|---|
 | Tarea mecánica o pieza chica con patrón exacto y datos pegados | `gemini-4-hydrogen-low` | `low` |
 | Diseño UX/UI, pantalla o componente normal con el contrato pegado | `gemini-4-hydrogen-medium` | `medium` |
-| `gemini-4-neon-*`, `gemini-4-carbon-*`, `gemini-4-argon-*` y `gemini-pro-orchestrator*` (potentes) | **solo con autorización expresa del user** | — |
+| **Prueba:** pantalla compleja o importante (varios estados, formularios con validación, tablas con muchas acciones) | `gemini-4-neon-medium` | `medium` |
+| **Prueba:** especificación UX de un módulo, o pantalla con lógica de interfaz delicada | `gemini-4-carbon-medium` | `medium` |
+| **Prueba:** bloque de varias pantallas relacionadas que se puede repartir | `gemini-pro-orchestrator` (Carbon) o `gemini-pro-orchestrator-neon` | `medium` (**obligatorio** pasarlo: sin el nivel en el nombre, el esfuerzo por omisión no se conoce) |
+| Neon/Carbon en `low`, `high` o `xhigh`; `gemini-4-argon-*`; `gemini-pro-orchestrator-argon` | bloqueados por la política | — |
 | Esfuerzo `high` o `xhigh` en cualquier modelo | prohibido | — |
 | No usar para construir | `claude-*` (mismo origen que el orquestador: no aporta otra mirada) | — |
 
 Gemini es el especialista de diseño (UX/UI, accesibilidad, responsivo, especificaciones de componentes); el código de
 producción lo implementa preferentemente Codex. Si la cuota de Antigravity aprieta: análisis y especificaciones a Claude,
 implementación a Codex.
+
+**Reglas de la prueba Neon/Carbon/Orchestrator:**
+- Mismo brief cerrado que con Hydrogen (datos pegados, pruebas numeradas, la línea de terminal prohibida): lo que se mide
+  es el modelo, no un brief distinto.
+- Anotar en `estado.json` el modelo exacto de cada tarea y cada intento: `metricas.py` compara «limpias al primer intento»
+  y tiempos de Neon, Carbon, Orchestrator y Hydrogen. Con ~10 tareas por modelo, informar al user y decidir si se quedan.
+- Cuota: gastan más que Hydrogen. Si la ventana semanal de Gemini (`agy /usage`) baja del 50 %, volver a Hydrogen hasta el
+  reinicio y avisar al user; con `RESOURCE_EXHAUSTED`, como siempre, las pantallas pasan a Claude.
+- **Orchestrator** reparte el trabajo en subagentes y deja estado en `.agents/teamwork/` dentro del repo: tras su entrega,
+  `git status` y borrar o revertir esa carpeta antes de revisar (no se commitea nunca). Usarlo solo en un worktree propio
+  (§3 bis) y con la lista de archivos permitidos completa del bloque.
 
 Hydrogen es el modelo ligero: compensarlo con un brief más cerrado (datos pegados y pruebas numeradas), no con un modelo más
 caro. Un encargo grande se parte en bloques chicos: cada vuelta larga de 20-30 min con `high` es la que agota la cuota.
@@ -206,7 +243,7 @@ toda la respuesta. Las reglas son de **coincidencia exacta** (`command(git)` no 
 el repo tiene UN script de comprobación y se permite solo esa línea, por sesión, sin tocar la config global:
 
 ```bash
-"$AGY" -p "Lee $BRIEF y ejecuta la tarea dentro de este repositorio. Empieza leyendo AGENTS.md de la raíz." \
+"$AGY" -p "Lee $BRIEF y ejecuta la tarea dentro de este repositorio. Empieza leyendo AGENTS.md de la raíz y la sección Estado actual de docs/estado.md." \
   --add-dir "$(dirname "$BRIEF")" --mode accept-edits --model <modelo de la tabla> --effort <nivel de la tabla> \
   --settings '{"permissions":{"allow":["command(bash <WORKTREE_ABS>/scripts/verificar-constructor.sh <modulo>)"]}}' \
   --output-format text --print-timeout 30m
@@ -469,7 +506,10 @@ una tarea fallida se deja tal cual (es la evidencia) y se reporta.
    commits, pruebas y pendientes (sale de `estado.json`), y 2-3 líneas de las métricas: % limpias al primer intento,
    el código de fallo que más se repitió y si el cuello de botella fue construir o revisar. Proponer merge a `main`;
    no hacerlo sin aprobación.
-5. Kits de brief al día (§2 ter) con lo aprendido en los fallos `BRIEF`/`ENTORNO`, en el mismo commit de cierre.
+5. Kits de brief al día (§2 ter) con lo aprendido en los fallos `BRIEF`/`ENTORNO`, y **`## Estado actual` de
+   `docs/estado.md` reescrito** (qué quedó hecho, qué sigue, decisiones nuevas; ~60 líneas, sin datos privados; lo
+   anterior pasa al historial), todo en el mismo commit de cierre. Si el repo no tenía `docs/estado.md`, se crea aquí, y
+   su `AGENTS.md` recibe la línea de §0.4.
 6. Archivar `estado.json` → `estado-<tema>.json` (§2 sexies).
 7. Actualizar la nota `project_<repo>.md` de la memoria.
 

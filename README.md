@@ -23,6 +23,8 @@ Sirve para trabajos grandes. Claude no escribe el código: lo reparte y lo contr
 6. Trabaja en paralelo: mientras Codex construye una tarea, Claude revisa la anterior, y las tareas que no
    dependen entre sí van a la vez en worktrees separados. Avisa si otra sesión ya está gastando la misma cuota.
 7. Al cerrar, `metricas.py` resume intentos y fallos de tus orquestaciones para ver dónde se pierde el tiempo.
+8. Los constructores saben el estado del proyecto por `docs/estado.md` (sección «Estado actual», sin datos privados),
+   que el `AGENTS.md` del repo les manda leer; el cierre de cada orquestación lo pone al día.
 
 Los modelos permitidos están en `model-policy.json`. **Cámbialos por los que tengas en tu cuenta.**
 Ese archivo no bloquea nada por sí solo: Claude lo sigue como instrucción.

@@ -18,6 +18,9 @@
     "bloquear_si_contiene": ["argon", "neon", "carbon", "orchestrator"],
     "bloquear_si_empieza": ["claude-"],
     "bloquear_si_termina": ["high"],
+    "permitidos": ["gemini-4-neon-medium", "gemini-4-carbon-medium", "gemini-pro-orchestrator", "gemini-pro-orchestrator-neon"],
+    "exigen_effort_medium": ["gemini-pro-orchestrator", "gemini-pro-orchestrator-neon"],
+    "permitidos_nota": "PRUEBA opcional: Neon y Carbon solo en medium, Orchestrator Carbon/Neon con --effort medium. Argon, low/high/xhigh de los potentes y claude-* siguen bloqueados. Se evalúa con metricas.py comparando contra Hydrogen. Vacía esta lista si no quieres la prueba.",
     "cuota_restante_min_pct": 10
   },
   "subagentes": {

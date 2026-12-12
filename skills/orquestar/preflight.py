@@ -19,6 +19,7 @@ import json
 import os
 import pathlib
 import queue
+import re
 import shutil
 import subprocess
 import sys
@@ -80,11 +81,71 @@ def revisar_repo() -> None:
         anotar("OK", "rama", rama)
     else:
         anotar("AVISO", "rama", f"«{rama}» no es orq/<tema>")
-    if (pathlib.Path(raiz) / "AGENTS.md").is_file():
-        anotar("OK", "AGENTS.md")
+    agents = pathlib.Path(raiz) / "AGENTS.md"
+    if agents.is_file():
+        if "docs/estado.md" in agents.read_text(encoding="utf-8", errors="replace"):
+            anotar("OK", "AGENTS.md")
+        else:
+            anotar("AVISO", "AGENTS.md", "no manda leer «Estado actual» de docs/estado.md: agregar la línea (§0.4)")
     else:
         anotar("FALLA", "AGENTS.md", "falta: crearlo antes de lanzar nada")
+    revisar_estado_md(pathlib.Path(raiz))
+    revisar_reglas_globales()
     revisar_estado()
+
+
+LINEAS_ESTADO_ACTUAL_MAX = 80  # el skill pide ~60; avisar a partir de 80
+
+
+def rama_base() -> str | None:
+    for candidata in ("main", "master"):
+        code, _ = correr(["git", "rev-parse", "--verify", "--quiet", candidata])
+        if code == 0:
+            return candidata
+    return None
+
+
+def revisar_estado_md(raiz: pathlib.Path) -> None:
+    """docs/estado.md: el estado del proyecto que leen los constructores (§0.4 y §7)."""
+    ruta = raiz / "docs" / "estado.md"
+    if not ruta.is_file():
+        anotar("AVISO", "docs/estado.md", "falta: crearlo en el cierre de esta orquestación (sección «Estado actual», §7)")
+        return
+    texto = ruta.read_text(encoding="utf-8", errors="replace").splitlines()
+    inicio = next((i for i, l in enumerate(texto) if re.match(r"^##\s+Estado actual", l)), None)
+    if inicio is None:
+        anotar("AVISO", "docs/estado.md", "sin sección «## Estado actual» arriba: el constructor no sabe qué leer")
+        return
+    fin = next((i for i in range(inicio + 1, len(texto)) if re.match(r"^##\s", texto[i])), len(texto))
+    largo = fin - inicio
+    base = rama_base()
+    if not base:
+        return
+    code, ultimo = correr(["git", "log", "-1", "--format=%h %cs", base, "--", "docs/estado.md"])
+    ultimo = ultimo.strip()
+    if code != 0 or not ultimo:
+        anotar("AVISO", "docs/estado.md", f"no está en {base}: commitearlo en el cierre")
+        return
+    sha, fecha = ultimo.split()
+    _, despues = correr(["git", "rev-list", "--count", f"{sha}..{base}", "--", ".", ":(exclude)docs/estado.md"])
+    pendientes = int(despues.strip() or 0)
+    detalle = f"actualizado el {fecha} ({sha})"
+    if largo > LINEAS_ESTADO_ACTUAL_MAX:
+        anotar("AVISO", "docs/estado.md", f"«Estado actual» tiene {largo} líneas: resumirlo a ~60 (el historial va debajo)")
+    if pendientes:
+        anotar("AVISO", "docs/estado.md",
+               f"{detalle}, pero hay {pendientes} commits en {base} después: puede estar viejo; ponerlo al día en el cierre")
+    else:
+        anotar("OK", "docs/estado.md", detalle)
+
+
+def revisar_reglas_globales() -> None:
+    """Reglas globales de los constructores: ~/.codex/AGENTS.md (Codex) y ~/.gemini/AGENTS.md (Antigravity)."""
+    faltan = [str(p) for p in (HOME / ".codex" / "AGENTS.md", HOME / ".gemini" / "AGENTS.md") if not p.is_file()]
+    if faltan:
+        anotar("AVISO", "reglas globales", "faltan " + ", ".join(faltan) + ": crear tus reglas generales para los constructores (§0.4)")
+    else:
+        anotar("OK", "reglas globales", "~/.codex/AGENTS.md y ~/.gemini/AGENTS.md")
 
 
 def revisar_estado() -> None:
@@ -359,6 +420,9 @@ def revisar_agy(pol: dict, con_cuota: bool) -> None:
     anotar("OK" if permitidos else "AVISO", "Antigravity sesión",
            f"modelos permitidos: {', '.join(permitidos)}" if permitidos
            else "agy models no lista ningún modelo de por_defecto: revisar model-policy.json")
+    en_prueba = [m for m in pol.get("agy", {}).get("permitidos", []) if m.lower() in disponibles]
+    if en_prueba:
+        anotar("OK", "Antigravity en prueba", ", ".join(en_prueba) + " (solo medium; comparar con metricas.py)")
     resto = cuota_agy(agy, float(pol.get("agy", {}).get("cuota_restante_min_pct", 10))) if con_cuota else None
     if log_agotado():
         if resto is not None and resto >= float(pol.get("agy", {}).get("cuota_restante_min_pct", 10)):
