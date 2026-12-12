@@ -9,7 +9,9 @@
       ["gpt-6-luna", "medium"],
       ["gpt-6.1-terra", "medium"]
     ],
-    "cuota_5h_max_pct": 70
+    "cuota_5h_max_pct": 70,
+    "cuota_5h_paralelo_max_pct": 50,
+    "trabajos_simultaneos_max": 3
   },
   "agy": {
     "por_defecto": ["gemini-4-hydrogen-low", "gemini-4-hydrogen-medium"],

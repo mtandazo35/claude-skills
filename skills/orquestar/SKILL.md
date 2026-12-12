@@ -20,8 +20,8 @@ python <carpeta-de-esta-skill>/preflight.py [--codex] [--agy] [--sin-cuota]
 ```
 
 Comprueba los puntos 1, 2, 4 y 5 de abajo, la cuota de Codex (ventana de 5 h contra el umbral de `model-policy.json`), la
-cuota de Gemini (`agy /usage`, 0 turnos), `RESOURCE_EXHAUSTED` en el último log de agy y si hay una orquestación a medias
-(§ 2 sexies). `PREFLIGHT: BLOQUEADO` = alguna FALLA: parar y decirla. Los AVISO se le cuentan al user en una línea.
+cuota de Gemini (`agy /usage`, 0 turnos), `RESOURCE_EXHAUSTED` en el último log de agy, si hay una orquestación a medias
+(§ 2 sexies) y los trabajos de Codex que ya corren en este u otros árboles (§2 bis-c). `PREFLIGHT: BLOQUEADO` = alguna FALLA: parar y decirla. Los AVISO se le cuentan al user en una línea.
 Lo que el script ya comprobó no se vuelve a comprobar a mano.
 
 1. El cwd es un repo de código, no uno de solo documentación.
@@ -52,10 +52,15 @@ Leer el código necesario y partir el trabajo en **tareas pequeñas y verificabl
 T<n> — <título>
 Constructor: codex | agy:<modelo> | claude      (ver §2)
 Archivos: <lista exacta que puede tocar>
+Depende de: <T<m>, … | ninguna>                 (ver §3 bis)
+Árbol: principal | worktree propio               (ver §3 bis)
 Hacer: <qué, con criterio concreto>
 NO tocar: <archivos/zonas prohibidas>
 Aceptación: <comando de prueba o comprobación observable>
 ```
+
+Al final del plan, una línea con las **oleadas**: grupos de tareas que pueden ir a la vez porque no dependen entre sí
+y sus listas de `Archivos` no se cruzan (p. ej. `Oleada 1: T1 ∥ T2 ∥ T3 · Oleada 2: T4 · Oleada 3: T5 ∥ T6`).
 
 Presentar el plan completo y **esperar aprobación**. No lanzar ningún constructor antes.
 
@@ -122,6 +127,25 @@ Los subagentes que lanza el orquestador (Agent) usan `model: "sonnet"` para revi
 búsquedas mecánicas. Opus o Fable solo con autorización expresa del user. El modelo de la sesión principal lo elige el user
 con `/model`: no se cambia por cuenta propia.
 
+## 2 bis-c. Varias sesiones orquestando a la vez (la cuota es una sola)
+
+Todas las sesiones (otras ventanas, otras máquinas con la misma cuenta, otros repos) gastan **la misma ventana de 5 h de Codex**. La tubería (§3) y las
+oleadas (§3 bis) la consumen más rápido, y con varias sesiones el corte llega antes.
+
+- `preflight.py` lista los trabajos de Codex que están corriendo (lee el registro del companion y confirma que el proceso
+  siga vivo): `Codex en otro árbol` = otra sesión u otro worktree; `Codex en este árbol` = ya hay un constructor aquí, no
+  lanzar otro. Repetir `preflight.py --codex` (es rápido con `--sin-cuota`) antes de cada oleada, no solo al empezar.
+- Umbrales en `model-policy.json` → `codex.cuota_5h_paralelo_max_pct` (50) y `codex.trabajos_simultaneos_max` (3, sumando
+  todas las sesiones).
+- Con trabajos en otros árboles y la ventana de 5 h por encima del 50 %: **en esta sesión, un solo Codex a la vez** (sin
+  tubería ni oleadas con Codex), y repartir:
+  - mecánico o corrección ya diagnosticada → `gpt-6-luna` `low` o lo hace Claude;
+  - pantallas y especificaciones UX → Hydrogen (si su cuota lo permite);
+  - lo demás espera su turno. Decírselo al user en una línea («hay otra sesión usando Codex; voy de a una tarea»).
+- Con 3 trabajos de Codex corriendo en total: no lanzar otro hasta que acabe uno; mientras, revisar, preparar briefs
+  o hacer las tareas `claude`.
+- Por encima del 70 % rige §2 bis (bajar un escalón o esperar el reinicio), haya o no otras sesiones.
+
 ## 2 ter. Cargar los datos en el encargo (no mandarlo a buscar)
 
 Codex gasta su turno leyendo y corta a los ~60 s con el trabajo a medias. El brief lleva los datos YA extraídos por Claude:
@@ -133,6 +157,26 @@ Codex gasta su turno leyendo y corta a los ~60 s con el trabajo a medias. El bri
 5. Decisiones del user y trampas conocidas (memoria + `AGENTS.md`).
 6. **Pruebas como lista numerada cerrada** (cada una con su entrada y su resultado esperado): el informe debe marcar cada número.
 7. Criterio de «hecho»: los comandos que deben pasar.
+
+### Kit de brief por módulo (para no investigar dos veces)
+
+Los puntos 2 a 5 son lo que más cuesta armar, y casi siempre son los mismos para un módulo. Se guardan en el repo como
+**kit de brief**, que dice *cómo sacar* los datos, no los datos copiados (el código copiado envejecería):
+
+- Dónde: si el repo tiene `docs/mapa.md` → sección `## Kit de brief` al final de `docs/mapa/<grupo>.md` de ese módulo
+  (así se actualiza junto con el mapa). Si no tiene mapa → `docs/agentes/kit-<modulo>.md`.
+- Contenido, en este orden:
+  1. **Contrato**: archivo de la especificación/OpenAPI y la sección o las rutas del módulo.
+  2. **Firmas a pegar**: comandos listos, uno por línea, p. ej. `grep -n "^func (s \*Store)" api/internal/clientes/store.go`.
+  3. **Patrón a imitar**: archivo + nombre de la función o el componente (no números de línea: cambian), y qué copiar de él.
+  4. **Trampas del módulo**: las de la memoria y de `AGENTS.md` que aplican aquí (una línea cada una, con su porqué).
+  5. **Pruebas**: el comando que prueba solo este módulo y qué corre en el sandbox del constructor y qué no.
+  6. **Tamaño de bloque** que ha funcionado (p. ej. «una ruta + sus pruebas por vuelta; la capa SSH aparte»).
+- Uso: antes de escribir un brief, leer el kit, correr sus comandos y pegar la salida. Sin kit: armar el brief como siempre
+  y, en el mismo commit de la tarea, crear el kit con lo que se acaba de sacar (Claude ya lo tiene a mano).
+- Mantenimiento: cada fallo `BRIEF` o `ENTORNO` añade la línea que faltó al kit del módulo, además de a `AGENTS.md` si es
+  general. Un comando del kit que ya no devuelve nada se corrige en el acto.
+- El kit es de Claude: no se manda al constructor tal cual; el brief lleva los datos ya extraídos.
 
 ## 2 quater. Modelo, esfuerzo y permisos de Antigravity (`agy`) (OBLIGATORIO)
 
@@ -220,14 +264,26 @@ y lo actualiza tras cada cambio de estado de una tarea:
   "aprobado": "AAAA-MM-DD HH:MM",
   "tareas": [
     {"id": "T1", "titulo": "...", "constructor": "codex", "modelo": "gpt-6-luna", "esfuerzo": "low",
+     "depende_de": [], "oleada": 1, "worktree": null, "job": null,
+     "lanzada": null, "entregada": null, "verificada": null,
      "estado": "PENDIENTE", "intentos": [{"n": 1, "codigo": null, "nota": ""}], "commit": null}
   ]
 }
 ```
 
 Estados de una tarea: `PENDIENTE` → `EN_CURSO` → `ENTREGADA` → `VERIFIED` (solo Claude) | `FALLIDA` | `DESCARTADA`.
+`worktree` = ruta absoluta del worktree si la tarea va en uno propio (§3 bis), `null` si va en el árbol principal.
+`job` = id del trabajo de Codex en segundo plano (§3), para `status`/`result` tras un corte de sesión.
+**Horas** (ISO con zona horaria, `AAAA-MM-DDTHH:MM±HH:MM`): `lanzada` al lanzar el primer intento, `entregada` cuando el
+constructor termina el último intento, `verificada` al declarar `VERIFIED`. Son lo que permite medir si el cuello de
+botella es construir o revisar (§7). **Cada intento** se anota siempre, también el bueno (`"codigo": null`) y también si
+lo hizo Claude (`"nota": "lo hizo Claude"`): una tarea con `intentos: []` no cuenta en las métricas.
 Al retomar: `preflight.py` avisa si hay tareas abiertas; leer el JSON y seguir por la primera que no esté `VERIFIED`, sin
-volver a planificar lo aprobado. Al cerrar (§7) todas quedan en `VERIFIED` o `DESCARTADA`.
+volver a planificar lo aprobado. Una tarea `EN_CURSO` con `job`: consultar `codex-companion.mjs status <job> --cwd <árbol>`
+antes de relanzar nada (puede haber terminado mientras la sesión estaba cortada).
+Al cerrar (§7) todas quedan en `VERIFIED` o `DESCARTADA`, y el archivo se **archiva** renombrándolo a
+`estado-<tema>.json` en la misma carpeta (nunca se borra ni se sobrescribe: es el historial que lee `metricas.py`). Si al
+empezar una orquestación nueva ya hay un `estado.json` cerrado, se archiva primero.
 
 ## 3. Construir con Codex
 
@@ -242,6 +298,65 @@ Agent(subagent_type: "codex:codex-rescue",
 
 Primera tarea de la sesión: añadir `--fresh`. Correcciones de la misma tarea: `--resume`.
 El subagente devuelve la salida de Codex tal cual; Claude no la reenvía al user sin revisar.
+
+### Por defecto: Codex en segundo plano mientras Claude revisa (tubería)
+
+Claude no se queda esperando a Codex ni Codex a Claude. Se lanza con `--background` y se trabaja en paralelo:
+
+```bash
+CC=$(ls -d "$HOME"/.claude/plugins/cache/openai-codex/codex/*/scripts/codex-companion.mjs | tail -1)
+node "$CC" task --background --write --model <m> --effort <e> [--fresh|--resume-last] --cwd <árbol> --prompt-file <brief>
+#  → imprime el job-id: guardarlo en estado.json (campo "job") y poner la tarea EN_CURSO
+node "$CC" status <job-id> --cwd <árbol> --json     # ¿terminó?
+node "$CC" result <job-id> --cwd <árbol>            # informe del constructor (empieza por ESTADO:)
+node "$CC" cancel <job-id> --cwd <árbol>            # solo si hay que abortar
+```
+
+Ciclo:
+1. Lanzar T(n+1) en segundo plano **antes** de empezar a revisar T(n).
+2. Mientras corre: revisar T(n) (§6), probarla, commit y push; después escribir el brief de T(n+2).
+3. Para saber si terminó, una llamada `status` al acabar cada paso propio. Nada de bucles con `sleep`: si no hay nada que
+   hacer, esperar con `Monitor` hasta que `status` deje de decir `running`/`queued`.
+4. Al terminar: `result` → leer la línea `ESTADO` → revisión §6.
+
+Condiciones (si una falla, esa tarea va en primer plano o espera):
+- T(n+1) **no depende** de T(n) (campo `Depende de`). Si depende, espera a que T(n) quede `VERIFIED`.
+- Si T(n+1) va en el **mismo árbol** que T(n), sus `Archivos` no se cruzan, y la revisión de T(n) se hace con
+  `git status --porcelain -- <archivos de T(n)>` y `git diff -- <archivos de T(n)>` (nunca sobre todo el árbol: ahí también
+  están los cambios a medias de T(n+1)). El commit de T(n) lleva **solo sus archivos** (`git add -- <lista>`), jamás `git add -A`.
+  La prueba de aceptación de T(n) solo cuenta si no se ve afectada por los archivos a medias de T(n+1); si podría estarlo
+  (misma suite, mismo paquete que compila junto), T(n+1) va en un worktree propio (§3 bis).
+- Como máximo **un** trabajo en segundo plano por árbol. Las correcciones (`--resume-last`) van al árbol de su tarea.
+- Cuota: con la ventana de 5 h de Codex por encima del 50 %, nada de dos trabajos de Codex a la vez (en paralelo se gasta
+  el doble de rápido); por encima del 70 %, la regla de §2 bis. Si otras sesiones también usan Codex: §2 bis-c.
+
+## 3 bis. Tareas independientes en worktrees propios (oleadas)
+
+«Un constructor por árbol» no impide trabajar en paralelo: cada tarea independiente de una oleada (§1) puede ir en su propio
+worktree. Ejemplo típico: Codex con la API en uno y Hydrogen con la pantalla en otro, a la vez.
+
+```bash
+RAIZ=$(git rev-parse --show-toplevel)
+git worktree add "$RAIZ/.claude/worktrees/<tema>-T2" -b orq/<tema>-T2 orq/<tema>
+```
+
+- Ruta: `.claude/worktrees/<tema>-T<n>` dentro del repo (ya ignorada en los repos que la usan; si no, comprobar con
+  `git check-ignore` y añadirla al `.gitignore` antes). Se guarda en `estado.json` (`worktree`).
+- Las dependencias ya instaladas no se heredan: si la prueba necesita `node_modules`, venv, etc., Claude las prepara en el
+  worktree ANTES de lanzar (el sandbox de Codex no tiene red). Si eso cuesta más que lo que se gana, la tarea va en el árbol
+  principal en tubería (§3).
+- Codex: `--cwd <worktree>` (su sesión es por worktree, así que `--resume-last` no se cruza). agy: lanzarlo desde el
+  worktree, con su ruta absoluta en la línea de `--settings`, como ya pide §2 quater.
+- Máximo **3 constructores a la vez** en total (entre todos los árboles): más no se alcanza a revisar y la cuota se dispara.
+- Revisión (§6) en el worktree de la tarea. Si pasa: commit en `orq/<tema>-T<n>` y luego, en el árbol principal,
+  `git merge --no-ff orq/<tema>-T<n>` hacia `orq/<tema>` (nunca a `main`). Fusionar de una en una; tras cada fusión, volver a
+  correr las pruebas de aceptación de las tareas ya fusionadas de esa oleada (una fusión limpia en git no garantiza que el
+  conjunto compile).
+- Conflicto al fusionar = el plan se equivocó al decir que no se cruzaban: no resolverlo a ciegas. Parar esa fusión
+  (`git merge --abort`), anotarlo como `ALCANCE` y resolverlo Claude o en una tarea nueva.
+- Al cerrar cada tarea fusionada: `git worktree remove <ruta>` (solo si está limpio) y `git branch -d orq/<tema>-T<n>`.
+- Una oleada no empieza hasta que la anterior está entera `VERIFIED` y fusionada en `orq/<tema>`, y cada worktree nuevo
+  se crea desde ese `orq/<tema>` actualizado.
 
 ## 4. Construir con Antigravity (agy)
 
@@ -275,6 +390,7 @@ Escribir el brief en un archivo del scratchpad (no en el repo) y lanzar desde la
 **Claude tiene la memoria; el constructor no.** Lo que no va en el brief no existe para él. Antes de escribir
 el brief, OBLIGATORIO:
 
+0. Leer el **kit de brief** del módulo (§2 ter) y correr sus comandos; lo que el kit ya da no se vuelve a buscar.
 1. Buscar en la memoria del proyecto (`project_<repo>*.md`, notas de feedback del área) y en el diario del repo
    (`docs/estado.md` o equivalente) las trampas de esa capa y copiarlas en una sección «Trampas conocidas — no repetir».
 2. Señalar el patrón a imitar con **archivo y líneas exactos**, y decir cómo se aplica (no solo «mira X»).
@@ -332,11 +448,15 @@ El «COMPLETED» del constructor no es evidencia. **Solo Claude declara `VERIFIE
      Máximo **3 intentos** en total. Si sigue fallando: parar, guardar el diff, revertir solo los archivos de la tarea y
      reportar al user.
    - Nunca commitear una entrega rechazada.
-6. Siguiente tarea. Una a la vez: nunca dos constructores sobre el mismo árbol a la vez.
+6. Siguiente tarea. **Un constructor por árbol**: nunca dos sobre el mismo árbol a la vez. Mientras se revisa una
+   entrega, la siguiente ya está construyéndose (tubería, §3) o en su propio worktree (§3 bis). Lo que se revisa es siempre
+   la entrega de UNA tarea: el diff y el commit se limitan a sus archivos.
 
 **Git prohibido durante la orquestación** (ni Claude ni constructores): `git reset --hard`, `git clean -fd`/`-fdx`,
 `git checkout -- .`, `git restore .` sobre todo el árbol, `git push --force`/`-f`, y merge a `main` sin aprobación.
 Para revertir una tarea: `git restore -- <archivo1> <archivo2>` (y `rm` de los archivos nuevos de esa tarea), nunca sobre todo el árbol.
+Tampoco `git worktree remove --force` ni `git branch -D` sobre un worktree o rama de tarea que no esté `VERIFIED` y fusionada:
+una tarea fallida se deja tal cual (es la evidencia) y se reporta.
 
 ## 7. Cierre
 
@@ -344,6 +464,15 @@ Para revertir una tarea: `git restore -- <archivo1> <archivo2>` (y `rm` de los a
 2. Opcional, si el user quiere segunda opinión: `/codex:adversarial-review --base <rama-origen>`
    o `agy -p` con `--mode plan` pidiendo revisión del diff. `--mode plan` NO garantiza solo
    lectura en agy: comprobar `git status` después y revertir cualquier cambio.
-3. Informe final al user: tareas, constructor/modelo de cada una, intentos con su código de fallo,
-   commits, pruebas y pendientes (sale de `estado.json`). Proponer merge a `main`; no hacerlo sin aprobación.
-4. Actualizar la nota `project_<repo>.md` de la memoria.
+3. Métricas de esta orquestación: `python <carpeta-de-esta-skill>/metricas.py --repo .` (solo lectura).
+4. Informe final al user: tareas, constructor/modelo de cada una, intentos con su código de fallo,
+   commits, pruebas y pendientes (sale de `estado.json`), y 2-3 líneas de las métricas: % limpias al primer intento,
+   el código de fallo que más se repitió y si el cuello de botella fue construir o revisar. Proponer merge a `main`;
+   no hacerlo sin aprobación.
+5. Kits de brief al día (§2 ter) con lo aprendido en los fallos `BRIEF`/`ENTORNO`, en el mismo commit de cierre.
+6. Archivar `estado.json` → `estado-<tema>.json` (§2 sexies).
+7. Actualizar la nota `project_<repo>.md` de la memoria.
+
+Visión de conjunto (cuando el user pregunte cómo va la orquestación en general, o cada ~10 orquestaciones):
+`python <carpeta-de-esta-skill>/metricas.py --detalle --raiz <carpeta con tus repos>` recorre todos los repos de
+esa carpeta y dice qué código de fallo atacar primero.

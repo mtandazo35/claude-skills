@@ -119,13 +119,14 @@ def binario_codex() -> str | None:
     return None
 
 
-def cuota_codex(codex: str, umbral: float) -> None:
+def cuota_codex(codex: str, umbral: float) -> float | None:
+    """Anota la cuota y devuelve el % usado de la ventana de 5 h (None si no se pudo leer)."""
     try:
         p = subprocess.Popen([codex, "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
     except Exception as e:
         anotar("AVISO", "cuota Codex", f"no se pudo abrir app-server ({e}): mirar el panel de uso")
-        return
+        return None
     lineas: queue.Queue = queue.Queue()
     threading.Thread(target=lambda: [lineas.put(l) for l in p.stdout], daemon=True).start()
 
@@ -155,7 +156,7 @@ def cuota_codex(codex: str, umbral: float) -> None:
             pass
     if not r or "result" not in r:
         anotar("AVISO", "cuota Codex", "no disponible: mirar el panel de uso antes de lanzar")
-        return
+        return None
     res = r["result"]
     snap = (res.get("rateLimitsByLimitId") or {}).get("codex") or res.get("rateLimits") or {}
     primaria = snap.get("primary") or {}
@@ -163,7 +164,7 @@ def cuota_codex(codex: str, umbral: float) -> None:
     usado = primaria.get("usedPercent")
     if usado is None:
         anotar("AVISO", "cuota Codex", "sin ventana de 5 h en la respuesta")
-        return
+        return None
     reinicio = primaria.get("resetsAt")
     hora = time.strftime("%H:%M", time.localtime(reinicio)) if reinicio else "?"
     texto = f"5 h {usado:.0f} % (reinicio {hora}); semanal {semanal.get('usedPercent', '?')} %"
@@ -171,6 +172,113 @@ def cuota_codex(codex: str, umbral: float) -> None:
         anotar("AVISO", "cuota Codex", f"{texto} > {umbral:.0f} %: bajar un escalón o esperar al reinicio y avisar al user")
     else:
         anotar("OK", "cuota Codex", texto)
+    return float(usado)
+
+
+# ---------- trabajos de Codex de otras sesiones ----------
+# El companion del plugin guarda cada trabajo en <raíz>/<repo>-<hash>/state.json. La raíz es el dato del plugin
+# (lanzado por /codex:* o el subagente) o %TEMP%/codex-companion (lanzado con node a mano, como en la sección 3).
+
+RAICES_TRABAJOS = [
+    HOME / ".claude" / "plugins" / "data" / "codex-openai-codex" / "state",
+    pathlib.Path(os.environ.get("TEMP") or os.environ.get("TMPDIR") or "/tmp") / "codex-companion",
+]
+HORAS_REGISTRO_VIEJO = 6  # un «running» sin actualizar en este tiempo es un registro huérfano
+
+
+def proceso_vivo(pid) -> bool:
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    if os.name == "nt":
+        # NO usar os.kill en Windows: cualquier señal que no sea CTRL_* MATA el proceso.
+        code, salida = correr(["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"], timeout=10)
+        return code == 0 and f'"{pid}"' in salida
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def leer_hora_utc(texto: str | None) -> float | None:
+    if not texto:
+        return None
+    try:
+        from datetime import datetime
+        return datetime.fromisoformat(texto.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def trabajos_codex_en_curso() -> list[dict]:
+    vistos, activos = set(), []
+    ahora = time.time()
+    for raiz in RAICES_TRABAJOS:
+        for archivo in glob.glob(str(raiz / "*" / "state.json")):
+            try:
+                trabajos = json.loads(pathlib.Path(archivo).read_text(encoding="utf-8")).get("jobs") or []
+            except (OSError, json.JSONDecodeError):
+                continue
+            for t in trabajos:
+                if t.get("status") not in ("running", "queued") or t.get("id") in vistos:
+                    continue
+                vistos.add(t.get("id"))
+                tocado = leer_hora_utc(t.get("updatedAt") or t.get("startedAt") or t.get("createdAt"))
+                if tocado and ahora - tocado > HORAS_REGISTRO_VIEJO * 3600:
+                    continue
+                if not proceso_vivo(t.get("pid")):
+                    continue
+                activos.append(t)
+    return activos
+
+
+def arbol_actual() -> pathlib.Path | None:
+    code, salida = correr(["git", "rev-parse", "--show-toplevel"])
+    if code != 0:
+        return None
+    return pathlib.Path(salida.strip().splitlines()[0]).resolve()
+
+
+def es_de_este_arbol(trabajo: dict, arbol: pathlib.Path | None) -> bool:
+    # Se compara por ÁRBOL, no por repo: un worktree puede estar fuera de la carpeta del repo, y la regla es
+    # «un constructor por árbol».
+    if arbol is None or not trabajo.get("workspaceRoot"):
+        return False
+    return pathlib.Path(trabajo["workspaceRoot"]).resolve() == arbol
+
+
+def revisar_paralelo(pol: dict, usado: float | None) -> None:
+    codex_pol = pol.get("codex", {})
+    tope_cuota = float(codex_pol.get("cuota_5h_paralelo_max_pct", 50))
+    tope_trabajos = int(codex_pol.get("trabajos_simultaneos_max", 3))
+    activos = trabajos_codex_en_curso()
+    if not activos:
+        anotar("OK", "Codex en paralelo", "no hay otros trabajos de Codex corriendo")
+        return
+    arbol = arbol_actual()
+    ajenos = [t for t in activos if not es_de_este_arbol(t, arbol)]
+    propios = len(activos) - len(ajenos)
+    for t in ajenos:
+        desde = leer_hora_utc(t.get("startedAt") or t.get("createdAt"))
+        hora = time.strftime("%H:%M", time.localtime(desde)) if desde else "?"
+        nombre = pathlib.Path(t.get("workspaceRoot") or "?").name
+        anotar("AVISO", "Codex en otro árbol", f"{nombre} · fase {t.get('phase') or t.get('status')} · desde {hora}")
+    if len(activos) >= tope_trabajos:
+        anotar("AVISO", "Codex en paralelo",
+               f"{len(activos)} trabajos corriendo (tope {tope_trabajos}): esperar a que acabe uno antes de lanzar otro")
+    elif ajenos and usado is not None and usado > tope_cuota:
+        anotar("AVISO", "Codex en paralelo",
+               f"5 h al {usado:.0f} % (> {tope_cuota:.0f} %) con {len(ajenos)} trabajo(s) en otros árboles: "
+               "nada de tubería ni oleadas con Codex; lo mecánico a luna low o a Claude, pantallas a Hydrogen")
+    elif ajenos and usado is None:
+        anotar("AVISO", "Codex en paralelo",
+               f"{len(ajenos)} trabajo(s) en otros árboles y cuota sin leer: mirarla antes de lanzar en paralelo")
+    if propios:
+        anotar("AVISO", "Codex en este árbol",
+               f"{propios} trabajo(s) ya corriendo aquí: no lanzar otro (un constructor por árbol); "
+               "ver estado.json, campo job")
 
 
 def revisar_codex(pol: dict, con_cuota: bool) -> None:
@@ -184,8 +292,10 @@ def revisar_codex(pol: dict, con_cuota: bool) -> None:
     else:
         anotar("FALLA", "Codex sesión", "sin sesión: pedir /codex:setup")
         return
+    usado = None
     if con_cuota:
-        cuota_codex(codex, float(pol.get("codex", {}).get("cuota_5h_max_pct", 70)))
+        usado = cuota_codex(codex, float(pol.get("codex", {}).get("cuota_5h_max_pct", 70)))
+    revisar_paralelo(pol, usado)
 
 
 # ---------- Antigravity ----------

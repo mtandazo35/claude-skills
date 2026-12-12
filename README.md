@@ -20,6 +20,9 @@ Sirve para trabajos grandes. Claude no escribe el código: lo reparte y lo contr
 3. Encarga cada tarea a Codex o a Antigravity con todos los datos que necesita.
 4. Revisa cada entrega y corre sus pruebas. Solo Claude puede darla por buena.
 5. Guarda el avance, para poder retomarlo si se corta la sesión.
+6. Trabaja en paralelo: mientras Codex construye una tarea, Claude revisa la anterior, y las tareas que no
+   dependen entre sí van a la vez en worktrees separados. Avisa si otra sesión ya está gastando la misma cuota.
+7. Al cerrar, `metricas.py` resume intentos y fallos de tus orquestaciones para ver dónde se pierde el tiempo.
 
 Los modelos permitidos están en `model-policy.json`. **Cámbialos por los que tengas en tu cuenta.**
 Ese archivo no bloquea nada por sí solo: Claude lo sigue como instrucción.
