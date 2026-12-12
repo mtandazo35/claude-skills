@@ -3,7 +3,9 @@
   "nota": "Fuente única de la política de modelos. La lee preflight.py.",
   "esfuerzos_ok": ["minimal", "low", "medium"],
   "codex": {
-    "modelos_ok": ["gpt-6-luna", "gpt-6.1-terra"],
+    "modelos_ok": ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-astra"],
+    "exigen_effort_low": ["gpt-6.2-astra"],
+    "exigen_effort_low_nota": "Prueba Astra ligero (2026-12-11): gpt-6.2-astra solo con --effort low. Si no quieres la prueba, vacía esta lista y quita gpt-6.2-astra de modelos_ok.",
     "escalera": [
       ["gpt-6-luna", "low"],
       ["gpt-6-luna", "medium"],

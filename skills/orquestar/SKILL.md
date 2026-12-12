@@ -98,7 +98,7 @@ bajo y anotar modelo/esfuerzo/vueltas/causa de cada una. Empezar por el modelo y
 capacidad (no por un brief incompleto). Antes de lanzar, mirar la cuota: `codex app-server` → `account/rateLimits/read`. Con la ventana de 5 h por encima del 70 %: bajar un escalón o esperar al reinicio y decírselo al user.
 
 Modelos de la cuenta (ver `~/.codex/models_cache.json`): `gpt-6-luna` (rápido, barato), `gpt-6.1-terra`,
-`gpt-6.1-sol` y `gpt-6-astra` (estos dos PROHIBIDOS).
+`gpt-6.2-astra` (EN PRUEBA, solo `low`), `gpt-6.1-sol` y `gpt-6-astra` (estos dos PROHIBIDOS).
 
 **Política vigente:**
 Codex usa **solo `gpt-6-luna` y `gpt-6.1-terra`**, con esfuerzo **`low` o `medium`, nunca más**. Luna es la primera opción;
@@ -109,6 +109,7 @@ tarea en bloques más chicos o que Claude haga una subtarea delimitada. **Nunca 
 |---|---|---|
 | Ediciones sencillas, repetitivas o una corrección ya diagnosticada | `gpt-6-luna` | `low` |
 | Implementación normal con patrón y datos pegados: pantallas, CRUD, una ruta, pruebas, refactor acotado | `gpt-6-luna` | `medium` |
+| **Prueba Astra ligero (desde 2026-12-11):** la implementación normal y lo complejo y delimitado van primero a Astra | `gpt-6.2-astra` | `low` (obligatorio) |
 | Problema complejo y delimitado (varias piezas que interactúan, concurrencia), o lo que Luna no resolvió con un buen brief | `gpt-6.1-terra` | `medium` |
 | Lo que Terra no resuelve | partir en bloques chicos o subtarea delimitada de Claude | — |
 | Mecánico (renombrar, mover, formato) | lo hace Claude | — |
@@ -118,6 +119,18 @@ parar y diagnosticar Claude. Nunca reintentar lo mismo ni subir de modelo sin co
 **clasificar el fallo** (§ 2 quinquies): solo `CAPACIDAD` permite subir un escalón de modelo.
 
 Al reanudar (`--resume-last`) se vuelven a pasar `--model` y `--effort` (no se heredan con seguridad).
+
+**Reglas de la prueba Astra ligero (desde 2026-12-11; si no la quieres, vacía `codex.exigen_effort_low` y quita
+`gpt-6.2-astra` de `codex.modelos_ok` en `model-policy.json`):**
+- Solo `gpt-6.2-astra` y solo con `--effort low` explícito: sin el flag Codex tomaría el esfuerzo por defecto de
+  `~/.codex/config.toml`. `gpt-6-astra` (sin .2) sigue prohibido, igual que sol.
+- Mientras dura la prueba, las tareas de las filas «implementación normal» y «complejo y delimitado» se lanzan
+  primero con Astra low. Las sencillas siguen con Luna low. Si Astra low falla por `CAPACIDAD`, el siguiente
+  escalón es Terra medium; nunca Astra medium.
+- Gasta más cuota que Luna: mirar la ventana de 5 h antes de cada lanzamiento y respetar los topes de
+  `model-policy.json` (70 % solo, 50 % en paralelo).
+- Anotar en `estado.json` modelo y esfuerzo de cada tarea; tras unas 10 tareas, comparar con `metricas.py`
+  (limpias a la primera, vueltas, causa) contra Luna medium y llevarle el resultado al user.
 
 ## 2 bis-a. Reparto vigente
 
