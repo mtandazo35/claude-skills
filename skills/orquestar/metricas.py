@@ -109,6 +109,9 @@ def cargar(archivos):
     return orquestaciones, errores
 
 
+ESTADOS_FINALES = {"VERIFIED", "FALLIDA", "DESCARTADA"}
+
+
 def analizar(orquestaciones):
     tareas = []
     for o in orquestaciones:
@@ -116,6 +119,8 @@ def analizar(orquestaciones):
             intentos = [i for i in (t.get("intentos") or []) if isinstance(i, dict)]
             codigos = [normalizar(i.get("codigo")) for i in intentos]
             fallos = [c for c in codigos if c]
+            # Una tarea en curso no es «limpia» todavía: solo cuentan las terminadas.
+            terminada = str(t.get("estado") or "").upper() in ESTADOS_FINALES
             tareas.append({
                 "repo": o["repo"],
                 "tema": o["datos"].get("tema"),
@@ -126,7 +131,7 @@ def analizar(orquestaciones):
                 "modelo": t.get("modelo") or "?",
                 "esfuerzo": t.get("esfuerzo") or "?",
                 "intentos": len(intentos),
-                "sin_registro": not intentos,
+                "sin_registro": not intentos or not terminada,
                 "limpia": bool(intentos) and not fallos and len(intentos) == 1,
                 "fallos": fallos,
                 "notas": [(normalizar(i.get("codigo")), i.get("nota") or "") for i in intentos if i.get("codigo")],
@@ -188,7 +193,7 @@ def imprimir(r, tareas, errores, detalle):
           f' · intentos medios: {r["intentos_medios"] if r["intentos_medios"] is not None else "—"}')
     sin = r["tareas"] - r["con_registro_de_intentos"]
     if sin:
-        print(f"  ({sin} tareas sin intentos anotados: no cuentan en los porcentajes)")
+        print(f"  ({sin} tareas sin intentos anotados o todavía en curso: no cuentan en los porcentajes)")
 
     total_fallos = sum(n for _, n in r["codigos"])
     print(f"\nFallos por código ({total_fallos}):")
